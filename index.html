@@ -166,6 +166,13 @@
     .lib-item[draggable="true"] { cursor: grab; }
     #library.drag-over { outline: 2px dashed #22d3ee; outline-offset: -4px; }
     .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    /* Fase 4.2: letra karaoke */
+    .lyr-ov { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px 8px; text-align: center; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.75)); font-weight: 800; font-size: 13px; line-height: 1.25; color: #fff; text-shadow: 0 2px 4px #000; z-index: 5; }
+    .kara-full { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 70 !important; border-radius: 0 !important; border: 0 !important; margin: 0 !important; }
+    .kara-full > .aspect-video { aspect-ratio: auto; height: 100%; }
+    .kara-full .lyr-ov { display: none; }
+    #karaStage .kara-cur { font-size: clamp(26px, 5.2vw, 76px); font-weight: 900; line-height: 1.15; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 4px rgba(0,0,0,.9)); }
+    #karaStage .kara-side { font-size: clamp(16px, 2.6vw, 38px); font-weight: 700; color: rgba(255,255,255,.6); text-shadow: 0 2px 4px #000; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col text-gray-100" data-theme="cyber">
@@ -212,6 +219,10 @@
 
         <button id="cloudBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/35 border border-blue-400/40 text-xs font-semibold text-blue-200 transition cursor-pointer" title="Google Drive y Dropbox">
           ☁️ <span class="hidden sm:inline">Cloud</span>
+        </button>
+
+        <button id="karaBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-yellow-500/20 hover:bg-yellow-500/35 border border-yellow-400/40 text-xs font-semibold text-yellow-200 transition cursor-pointer" title="Pantalla karaoke: letra grande sobre el video">
+          🎤 <span class="hidden sm:inline">Karaoke</span>
         </button>
 
         <button id="tutorialsBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/35 border border-purple-400/40 text-xs font-semibold text-purple-200 transition cursor-pointer" title="Videotutoriales Coach DJ">
@@ -1206,7 +1217,56 @@ wss.on('connection', (ws) => {
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-gray-900 border border-cyan-500/40 text-xs font-semibold text-white shadow-2xl"></div>
+  <!-- ==================== FASE 4.2: LETRA KARAOKE ==================== -->
+  <div id="lyrModal" class="hidden fixed inset-0 z-[85] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl panel-card border border-yellow-400/40 shadow-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-base font-extrabold text-white">🎤 Letra de <span id="lyrModalDeck">Deck A</span></h2>
+        <button id="lyrClose" class="px-2 py-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm">✕</button>
+      </div>
+      <div class="text-[11px] text-gray-400 leading-snug">DJZ busca la letra sincronizada en LRCLIB (gratis). Si sale otra canción, cambia el nombre y busca de nuevo, o pega tu propia letra abajo.</div>
+      <div class="flex gap-2">
+        <input id="lyrQuery" type="search" placeholder="Artista y canción" class="flex-1 min-w-0 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-100" />
+        <button id="lyrSearch" class="px-3 py-2 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-gray-950 text-sm font-extrabold">Buscar</button>
+      </div>
+      <div id="lyrResults" class="flex flex-col gap-1.5 max-h-56 overflow-y-auto"></div>
+      <details class="rounded-lg border border-gray-800 bg-gray-950/60 p-2">
+        <summary class="cursor-pointer text-xs font-bold text-gray-200">✍️ Pegar mi propia letra</summary>
+        <div class="text-[11px] text-gray-400 py-1.5 leading-snug">Pega la letra normal (DJZ la reparte a lo largo de la canción) o en formato .lrc con tiempos, por ejemplo <span class="font-mono-tech text-gray-300">[00:12.50] Primera frase</span>.</div>
+        <textarea id="lyrText" rows="7" class="w-full bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-100 font-mono-tech"></textarea>
+        <div class="flex flex-wrap gap-2 pt-1.5">
+          <button id="lyrUseText" class="px-3 py-1.5 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-gray-950 text-xs font-extrabold">Usar esta letra</button>
+          <label class="px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 text-xs font-bold cursor-pointer">📄 Abrir archivo .lrc<input id="lyrFile" type="file" accept=".lrc,.txt,text/plain" class="hidden" /></label>
+        </div>
+      </details>
+      <div class="flex flex-wrap items-center gap-2 border-t border-gray-800 pt-3">
+        <span class="text-xs text-gray-300">Ajustar tiempo:</span>
+        <button data-lyr-off="-0.5" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-xs font-bold text-gray-200">−0.5 s</button>
+        <span id="lyrOffVal" class="font-mono-tech text-xs text-yellow-300 w-12 text-center">0.0 s</span>
+        <button data-lyr-off="0.5" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-xs font-bold text-gray-200">+0.5 s</button>
+        <button id="lyrRemove" class="ml-auto px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-rose-200 text-xs font-bold">Quitar letra</button>
+      </div>
+      <div class="text-[10px] text-gray-500">"+" si la letra va adelantada a la voz, "−" si va atrasada.</div>
+    </div>
+  </div>
+
+  <div id="karaStage" class="hidden fixed inset-0 z-[80] pointer-events-none flex flex-col">
+    <div id="karaBg" class="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,#3b0764_0%,#0f172a_55%,#020617_100%)]"></div>
+    <div class="relative pointer-events-auto flex flex-wrap items-center gap-2 p-2 sm:p-3">
+      <span id="karaDeck" class="px-2 py-1 rounded-md bg-black/60 text-xs font-extrabold text-yellow-300">🎤 KARAOKE</span>
+      <span id="karaTitle" class="flex-1 min-w-0 truncate text-xs sm:text-sm font-semibold text-white/80 [text-shadow:0_1px_3px_#000]"></span>
+      <button id="karaFs" class="px-2 py-1 rounded-lg bg-black/60 hover:bg-black/80 border border-white/20 text-xs font-bold text-white">⛶ Pantalla completa</button>
+      <button id="karaPop" class="px-2 py-1 rounded-lg bg-black/60 hover:bg-black/80 border border-white/20 text-xs font-bold text-white" title="Abre una ventana solo con la letra para el proyector o la TV">📺 Otra pantalla</button>
+      <button id="karaClose" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-extrabold text-white">✕ Volver a la mesa</button>
+    </div>
+    <div class="relative flex-1 flex flex-col items-center justify-end gap-2 sm:gap-3 px-4 pb-[8vh] text-center">
+      <div id="karaPrev" class="kara-side"></div>
+      <div id="karaCur" class="kara-cur"></div>
+      <div id="karaNext" class="kara-side"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[90] px-4 py-2 rounded-xl bg-gray-900 border border-cyan-500/40 text-xs font-semibold text-white shadow-2xl"></div>
 
   <script>
     // =========================================================================
@@ -1809,6 +1869,7 @@ wss.on('connection', (ws) => {
 
       document.getElementById(`title${id}`).textContent = file.name.replace(/\.[^/.]+$/, '');
       setPlayUI(id, false);
+      lyrOnLoad(id, file.name);
       showToast(`Deck ${id}: "${file.name}" cargado`);
 
       try {
@@ -3044,6 +3105,7 @@ wss.on('connection', (ws) => {
       document.querySelectorAll(`.hotcue-btn[data-deck="${id}"]`).forEach(b => b.classList.remove('border-cyan-400', 'border-pink-400', 'bg-cyan-500/20', 'bg-pink-500/20'));
       document.getElementById(`title${id}`).textContent = item.title || `YouTube · ${item.videoId}`;
       setDeckBpm(id, guessBpm(item.title));
+      lyrOnLoad(id, item.title || '');
       d.yt._wantRate = parseFloat(document.getElementById(`pitch${id}`).value) || 1;
       setYTMode(id, true);
       drawYTWaveform(id);
@@ -3928,6 +3990,321 @@ wss.on('connection', (ws) => {
       else if (k === 's') document.getElementById('cueB').click();
       else if (k >= '1' && k <= '8') triggerPad(parseInt(k) - 1);
     });
+
+    // =========================================================================
+    // FASE 4.2: LETRA KARAOKE (LRCLIB + letra propia) por deck
+    // =========================================================================
+    const LYR_STORE = 'djz_lyrics';
+    const lyr = { A: null, B: null };      // { lines:[{t,text}], synced, offset, key, label }
+    const lyrIdx = { A: -2, B: -2 };
+    let lyrStore = {};
+    try { lyrStore = JSON.parse(localStorage.getItem(LYR_STORE) || '{}') || {}; } catch (e) { lyrStore = {}; }
+    let lyrModalDeck = 'A';
+    let karaOn = false, karaPopup = null, karaLast = '';
+
+    function lyrClean(s) {
+      return String(s || '')
+        .replace(/\.(mp3|wav|ogg|m4a|flac|aac|webm|mp4)$/i, '')
+        .replace(/[_]+/g, ' ')
+        .replace(/\([^)]*\)|\[[^\]]*\]|【[^】]*】/g, m => /official|oficial|video|v[ií]deo|audio|lyric|letra|hd|hq|4k|visuali[sz]er|remaster|clip|explicit/i.test(m) ? ' ' : m)
+        .replace(/\b(official|oficial)\s*(music\s*)?(video|audio|v[ií]deo)?\b/ig, ' ')
+        .replace(/\b(video|audio)\s+oficial\b/ig, ' ')
+        .replace(/\b(lyrics?|letra|con letra|lyric video)\b/ig, ' ')
+        .replace(/\s\|.*$/, '')
+        .replace(/\s(ft|feat|featuring)\.?\s[^-()]*?(?=\s[-–]\s|$)/ig, ' ')
+        .replace(/^\d{1,3}[\s.\-_]+(?=\D)/, '')
+        .replace(/\s+/g, ' ').trim();
+    }
+    const lyrKey = s => lyrClean(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+    function lyrParse(raw) {
+      const out = []; let offMs = 0;
+      String(raw || '').replace(/\r/g, '').split('\n').forEach(line => {
+        const om = line.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]/i);
+        if (om) { offMs = parseInt(om[1], 10); return; }
+        if (/^\s*\[(ar|ti|al|au|by|length|re|ve|la|id|#):/i.test(line)) return;
+        const tags = [...line.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)];
+        const text = line.replace(/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/g, '').trim();
+        if (tags.length) tags.forEach(m => out.push({ t: parseInt(m[1], 10) * 60 + parseFloat(m[2].replace(':', '.')) - offMs / 1000, text }));
+        else if (text) out.push({ t: null, text });
+      });
+      const synced = out.some(l => l.t !== null);
+      const lines = synced ? out.filter(l => l.t !== null).sort((a, b) => a.t - b.t) : out;
+      return { lines, synced };
+    }
+
+    function lyrSet(id, raw, opts = {}) {
+      const p = lyrParse(raw);
+      if (!p.lines.filter(l => l.text).length) { lyrClear(id); return false; }
+      const key = opts.key || (lyr[id] && lyr[id].key) || '';
+      const saved = lyrStore[key];
+      lyr[id] = { lines: p.lines, synced: p.synced, offset: opts.offset ?? (saved && saved.raw === raw ? saved.offset || 0 : 0), key, label: opts.label || '' };
+      lyr[id]._raw = raw;
+      lyrIdx[id] = -2;
+      if (key && opts.save !== false) lyrSave(id, raw);
+      lyrRender(id, true);
+      return true;
+    }
+    function lyrSave(id, raw) {
+      const L = lyr[id]; if (!L || !L.key) return;
+      if (raw !== undefined) L._raw = raw;
+      lyrStore[L.key] = { raw: L._raw ?? (lyrStore[L.key] && lyrStore[L.key].raw), offset: L.offset, at: Date.now() };
+      const keys = Object.keys(lyrStore);
+      if (keys.length > 150) keys.sort((a, b) => (lyrStore[a].at || 0) - (lyrStore[b].at || 0)).slice(0, keys.length - 150).forEach(k => delete lyrStore[k]);
+      try { localStorage.setItem(LYR_STORE, JSON.stringify(lyrStore)); } catch (e) {}
+    }
+    function lyrClear(id, msg) {
+      lyr[id] = null; lyrIdx[id] = -2;
+      lyrStatus(id, msg || 'Sin letra · toca 🎤 para buscarla o pegarla');
+      const ov = document.getElementById(`lyrOv${id}`); if (ov) ov.textContent = '';
+    }
+    function lyrStatus(id, txt) {
+      const el = document.getElementById(`lyrLine${id}`);
+      if (el) { el.textContent = txt; el.classList.add('text-gray-500'); el.classList.remove('text-yellow-200'); }
+    }
+
+    // Índice de la línea que toca ahora
+    function lyrAt(id) {
+      const L = lyr[id]; if (!L) return { i: -1, frac: 0 };
+      const d = decks[id];
+      const cur = (d.m.currentTime || 0) + L.offset;
+      const n = L.lines.length;
+      if (L.synced) {
+        let i = -1;
+        for (let k = 0; k < n; k++) { if (L.lines[k].t <= cur) i = k; else break; }
+        const t0 = i >= 0 ? L.lines[i].t : 0;
+        const t1 = i + 1 < n ? L.lines[i + 1].t : t0 + 5;
+        return { i, frac: i < 0 ? 0 : Math.max(0, Math.min(1, (cur - t0) / Math.max(0.3, Math.min(t1 - t0, 8)))) };
+      }
+      // Letra sin tiempos: se reparte entre el 7 % y el 93 % de la canción
+      const dur = d.m.duration || 0;
+      if (!dur || !isFinite(dur)) return { i: 0, frac: 0 };
+      const a = dur * 0.07, b = dur * 0.93;
+      const x = (cur - a) / (b - a) * n;
+      return { i: Math.max(-1, Math.min(n - 1, Math.floor(x))), frac: x - Math.floor(x) };
+    }
+    const lyrText = (id, i) => { const L = lyr[id]; return L && i >= 0 && i < L.lines.length ? L.lines[i].text : ''; };
+
+    function lyrRender(id, force) {
+      const L = lyr[id]; if (!L) return;
+      const { i } = lyrAt(id);
+      if (!force && i === lyrIdx[id]) return;
+      lyrIdx[id] = i;
+      let cur = lyrText(id, i);
+      if (!cur) { let k = i + 1; while (k < L.lines.length && !L.lines[k].text) k++; cur = i < 0 && L.lines[k] ? '♪ ' + L.lines[k].text : '♪'; }
+      const el = document.getElementById(`lyrLine${id}`);
+      if (el) { el.textContent = cur; el.classList.remove('text-gray-500'); el.classList.add('text-yellow-200'); el.title = (L.synced ? 'Letra sincronizada' : 'Letra sin tiempos (aproximada)') + (L.label ? ' · ' + L.label : ''); }
+      const ov = document.getElementById(`lyrOv${id}`);
+      if (ov) ov.textContent = cur === '♪' ? '' : cur;
+    }
+
+    // ---- Búsqueda en LRCLIB ----
+    async function lyrSearch(q) {
+      const r = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(q));
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const data = await r.json();
+      return (Array.isArray(data) ? data : []).filter(x => !x.instrumental && (x.syncedLyrics || x.plainLyrics));
+    }
+    function lyrBest(list, dur) {
+      const score = x => (x.syncedLyrics ? 0 : 1000) + (dur && x.duration ? Math.abs(x.duration - dur) : 30);
+      return list.slice().sort((a, b) => score(a) - score(b))[0];
+    }
+
+    async function lyrOnLoad(id, title) {
+      const token = (lyrOnLoad._t = (lyrOnLoad._t || 0) + 1) + id;
+      lyr[id] = null; lyrIdx[id] = -2;
+      const ov = document.getElementById(`lyrOv${id}`); if (ov) ov.textContent = '';
+      lyrOnLoad[id] = token;
+      const d = decks[id];
+      if (!title && d.mode === 'yt') {
+        await new Promise(r => setTimeout(r, 2500));
+        try { const vd = d.yt.player && d.yt.player.getVideoData(); title = vd && (vd.author && vd.title && !vd.title.includes(' - ') ? vd.author.replace(/\s*-\s*Topic$/i, '') + ' - ' + vd.title : vd.title); } catch (e) {}
+      }
+      if (lyrOnLoad[id] !== token) return;
+      const key = lyrKey(title);
+      if (!key) { lyrClear(id); return; }
+      const saved = lyrStore[key];
+      if (saved && saved.raw) { lyrSet(id, saved.raw, { key, offset: saved.offset || 0, save: false, label: 'guardada' }); return; }
+      lyrStatus(id, 'Buscando letra…');
+      lyr[id] = null;
+      await new Promise(r => setTimeout(r, 1200));   // esperar a conocer la duración
+      if (lyrOnLoad[id] !== token) return;
+      try {
+        const list = await lyrSearch(lyrClean(title));
+        if (lyrOnLoad[id] !== token) return;
+        const best = lyrBest(list, d.m.duration);
+        if (best) lyrSet(id, best.syncedLyrics || best.plainLyrics, { key, label: `${best.artistName} – ${best.trackName}` });
+        else { lyrClear(id, 'Sin letra encontrada · toca 🎤 para buscar o pegarla'); lyrPending[id] = key; }
+      } catch (e) {
+        if (lyrOnLoad[id] === token) { lyrClear(id, 'No se pudo buscar la letra · toca 🎤 para pegarla'); lyrPending[id] = key; }
+      }
+    }
+    const lyrPending = { A: '', B: '' };
+    const deckTitle = id => (document.getElementById(`title${id}`).textContent || '').trim();
+    const deckKey = id => (lyr[id] && lyr[id].key) || lyrKey(deckTitle(id));
+
+    // ---- UI por deck ----
+    ['A', 'B'].forEach(id => {
+      const col = id === 'A' ? 'cyan' : 'pink';
+      document.getElementById(`ytNote${id}`).insertAdjacentHTML('afterend', `
+        <div class="flex items-center gap-1.5 bg-[#0b1120] border border-gray-800 rounded-xl px-2 py-1">
+          <button id="lyrBtn${id}" class="shrink-0 px-1.5 py-0.5 rounded-md bg-yellow-500/15 hover:bg-yellow-500/30 border border-yellow-400/40 text-[10px] font-extrabold text-yellow-200" title="Letra de esta pista">🎤 LETRA</button>
+          <div id="lyrLine${id}" class="flex-1 min-w-0 truncate text-[11px] font-semibold text-gray-500">Sin letra · toca 🎤 para buscarla o pegarla</div>
+          <button data-lyr-deck="${id}" data-lyr-step="-0.5" class="shrink-0 w-6 py-0.5 rounded bg-gray-800 hover:bg-gray-700 text-[10px] font-bold text-gray-300" title="Letra atrasada: −0.5 s">−</button>
+          <button data-lyr-deck="${id}" data-lyr-step="0.5" class="shrink-0 w-6 py-0.5 rounded bg-gray-800 hover:bg-gray-700 text-[10px] font-bold text-gray-300" title="Letra adelantada: +0.5 s">+</button>
+        </div>`);
+      document.getElementById(`ytWrap${id}`).insertAdjacentHTML('beforeend', `<div id="lyrOv${id}" class="lyr-ov"></div>`);
+      document.getElementById(`lyrBtn${id}`).addEventListener('click', () => openLyrModal(id));
+    });
+    function lyrNudge(id, step) {
+      const L = lyr[id]; if (!L) { showToast(`Deck ${id}: primero pon una letra (🎤)`); return; }
+      L.offset = Math.round((L.offset + step) * 10) / 10;
+      lyrSave(id); lyrRender(id, true);
+      if (lyrModalDeck === id) document.getElementById('lyrOffVal').textContent = L.offset.toFixed(1) + ' s';
+      showToast(`Deck ${id}: letra ${L.offset >= 0 ? '+' : ''}${L.offset.toFixed(1)} s`);
+    }
+    document.querySelectorAll('[data-lyr-step]').forEach(b => b.addEventListener('click', () => lyrNudge(b.dataset.lyrDeck, parseFloat(b.dataset.lyrStep))));
+    document.querySelectorAll('[data-lyr-off]').forEach(b => b.addEventListener('click', () => lyrNudge(lyrModalDeck, parseFloat(b.dataset.lyrOff))));
+
+    // ---- Ventana de letra ----
+    function openLyrModal(id) {
+      lyrModalDeck = id;
+      document.getElementById('lyrModalDeck').textContent = 'Deck ' + id;
+      document.getElementById('lyrQuery').value = lyrClean(deckTitle(id).replace(/^Arrastra o carga un audio$/, ''));
+      document.getElementById('lyrOffVal').textContent = ((lyr[id] && lyr[id].offset) || 0).toFixed(1) + ' s';
+      const L = lyr[id];
+      document.getElementById('lyrText').value = L ? (L._raw || (lyrStore[L.key] && lyrStore[L.key].raw) || '') : '';
+      document.getElementById('lyrResults').innerHTML = '';
+      document.getElementById('lyrModal').classList.remove('hidden');
+      if (document.getElementById('lyrQuery').value && !L) runLyrSearch();
+    }
+    async function runLyrSearch() {
+      const q = document.getElementById('lyrQuery').value.trim();
+      const box = document.getElementById('lyrResults');
+      if (!q) return;
+      box.innerHTML = '<div class="text-xs text-gray-400 py-2">Buscando…</div>';
+      try {
+        const list = (await lyrSearch(q)).slice(0, 12);
+        lyrResults = list;
+        box.innerHTML = list.length ? list.map((x, i) => `
+          <button data-lyr-pick="${i}" class="text-left px-2.5 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 border border-gray-800">
+            <div class="text-xs font-bold text-white truncate">${esc(x.trackName)}</div>
+            <div class="text-[10px] text-gray-400 truncate">${esc(x.artistName)}${x.albumName ? ' · ' + esc(x.albumName) : ''} · ${fmtLyrDur(x.duration)} · ${x.syncedLyrics ? '<span class="text-emerald-300">sincronizada</span>' : '<span class="text-amber-300">sin tiempos</span>'}</div>
+          </button>`).join('') : '<div class="text-xs text-gray-400 py-2">No encontré esa letra. Prueba solo con el nombre de la canción, o pégala abajo.</div>';
+        box.querySelectorAll('[data-lyr-pick]').forEach(b => b.addEventListener('click', () => {
+          const x = lyrResults[+b.dataset.lyrPick];
+          const id = lyrModalDeck;
+          lyrSet(id, x.syncedLyrics || x.plainLyrics, { key: deckKey(id), offset: 0, label: `${x.artistName} – ${x.trackName}` });
+          document.getElementById('lyrModal').classList.add('hidden');
+          showToast(`Deck ${id}: letra de "${x.trackName}" lista 🎤`);
+        }));
+      } catch (e) {
+        box.innerHTML = '<div class="text-xs text-rose-300 py-2">No se pudo conectar con el buscador de letras. Revisa tu internet o pega la letra abajo.</div>';
+      }
+    }
+    let lyrResults = [];
+    const fmtLyrDur = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '--:--';
+    document.getElementById('lyrSearch').addEventListener('click', runLyrSearch);
+    document.getElementById('lyrQuery').addEventListener('keydown', e => { if (e.key === 'Enter') runLyrSearch(); });
+    document.getElementById('lyrClose').addEventListener('click', () => document.getElementById('lyrModal').classList.add('hidden'));
+    document.getElementById('lyrModal').addEventListener('click', e => { if (e.target.id === 'lyrModal') e.currentTarget.classList.add('hidden'); });
+    document.getElementById('lyrUseText').addEventListener('click', () => {
+      const id = lyrModalDeck;
+      const ok = lyrSet(id, document.getElementById('lyrText').value, { key: deckKey(id), offset: 0, label: 'tu letra' });
+      if (ok) { document.getElementById('lyrModal').classList.add('hidden'); showToast(`Deck ${id}: letra lista 🎤${lyr[id].synced ? '' : ' (se reparte a lo largo de la canción)'}`); }
+      else showToast('Pega primero la letra en el cuadro');
+    });
+    document.getElementById('lyrFile').addEventListener('change', async e => {
+      const f = e.target.files[0]; if (!f) return;
+      document.getElementById('lyrText').value = await f.text();
+      e.target.value = '';
+      document.getElementById('lyrUseText').click();
+    });
+    document.getElementById('lyrRemove').addEventListener('click', () => {
+      const id = lyrModalDeck, key = deckKey(id);
+      if (key && lyrStore[key]) { delete lyrStore[key]; try { localStorage.setItem(LYR_STORE, JSON.stringify(lyrStore)); } catch (e) {} }
+      lyrClear(id);
+      document.getElementById('lyrModal').classList.add('hidden');
+    });
+
+    // ---- Pantalla karaoke ----
+    function karaDeck() {
+      const playing = ['A', 'B'].filter(id => decks[id].m.src && !decks[id].m.paused);
+      const vol = id => xfGains[id] * parseFloat(document.getElementById(`vol${id}`).value || 1);
+      if (playing.length === 1) return playing[0];
+      const louder = vol('A') >= vol('B') ? 'A' : 'B';
+      if (playing.length === 2) return louder;
+      if (lyr[louder] || !lyr[louder === 'A' ? 'B' : 'A']) return louder;
+      return louder === 'A' ? 'B' : 'A';
+    }
+    function karaToggle(on) {
+      karaOn = on;
+      document.getElementById('karaStage').classList.toggle('hidden', !on);
+      karaLast = '';
+      if (!on) {
+        ['A', 'B'].forEach(id => document.getElementById(`ytWrap${id}`).classList.remove('kara-full'));
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      } else karaTick();
+    }
+    function karaTick() {
+      const id = karaDeck();
+      const d = decks[id];
+      const isYT = d.mode === 'yt' && !d.yt.error;
+      ['A', 'B'].forEach(k => document.getElementById(`ytWrap${k}`).classList.toggle('kara-full', karaOn && isYT && k === id));
+      document.getElementById('karaBg').classList.toggle('hidden', isYT);
+      const L = lyr[id];
+      const { i, frac } = lyrAt(id);
+      let prev = '', cur = '', next = '';
+      if (L) { prev = lyrText(id, i - 1); cur = lyrText(id, i); next = lyrText(id, i + 1); if (i < 0) { cur = '♪ ♪ ♪'; next = lyrText(id, 0); } else if (!cur) cur = '♪'; }
+      else cur = d.m.src ? '🎤 Esta pista no tiene letra todavía' : '🎤 Carga una canción';
+      const pct = L && L.synced ? Math.round(frac * 100) : (L ? 100 : 100);
+      const state = [id, prev, cur, next, pct].join('|');
+      if (state === karaLast) return;
+      karaLast = state;
+      document.getElementById('karaDeck').textContent = '🎤 DECK ' + id;
+      document.getElementById('karaTitle').textContent = deckTitle(id);
+      document.getElementById('karaPrev').textContent = prev;
+      document.getElementById('karaNext').textContent = next;
+      const c = document.getElementById('karaCur');
+      c.textContent = cur;
+      c.style.backgroundImage = `linear-gradient(90deg, #facc15 ${pct}%, #ffffff ${pct}%)`;
+      if (karaPopup && !karaPopup.closed) {
+        try {
+          const pd = karaPopup.document;
+          pd.getElementById('p').textContent = prev; pd.getElementById('n').textContent = next;
+          const pc = pd.getElementById('c'); pc.textContent = cur; pc.style.backgroundImage = c.style.backgroundImage;
+          pd.getElementById('t').textContent = deckTitle(id);
+        } catch (e) {}
+      }
+    }
+    document.getElementById('karaBtn').addEventListener('click', () => karaToggle(!karaOn));
+    document.getElementById('karaClose').addEventListener('click', () => karaToggle(false));
+    document.getElementById('karaFs').addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else document.documentElement.requestFullscreen().catch(() => showToast('Tu navegador no permite pantalla completa'));
+    });
+    document.getElementById('karaPop').addEventListener('click', () => {
+      karaPopup = window.open('', 'djzKaraoke', 'width=1000,height=600');
+      if (!karaPopup) { showToast('El navegador bloqueó la ventana. Permite ventanas emergentes para DJZ.'); return; }
+      karaPopup.document.open();
+      karaPopup.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>DJZ · Karaoke</title><style>
+        html,body{margin:0;height:100%;background:radial-gradient(circle at 50% 30%,#3b0764,#0f172a 55%,#020617);color:#fff;font-family:system-ui,sans-serif;overflow:hidden}
+        main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3vh;text-align:center;padding:0 4vw;box-sizing:border-box;cursor:pointer}
+        #t{position:fixed;top:12px;left:16px;font-size:14px;opacity:.6}
+        .s{font-size:4.5vw;font-weight:700;opacity:.55}
+        #c{font-size:7.5vw;font-weight:900;line-height:1.15;-webkit-background-clip:text;background-clip:text;color:transparent}
+      </style></head><body><div id="t"></div><main title="Doble clic: pantalla completa"><div id="p" class="s"></div><div id="c"></div><div id="n" class="s"></div></main>
+      <script>document.querySelector('main').ondblclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();<\/script></body></html>`);
+      karaPopup.document.close();
+      karaLast = '';
+      showToast('Arrastra la ventana al proyector/TV y haz doble clic para pantalla completa');
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && karaOn && !document.fullscreenElement) karaToggle(false); });
+
+    setInterval(() => {
+      lyrRender('A'); lyrRender('B');
+      if (karaOn || (karaPopup && !karaPopup.closed)) karaTick();
+    }, 120);
   </script>
 </body>
 </html>
