@@ -170,6 +170,11 @@
     .lyr-ov { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px 8px; text-align: center; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.75)); font-weight: 800; font-size: 13px; line-height: 1.25; color: #fff; text-shadow: 0 2px 4px #000; z-index: 5; }
     .kara-full { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 70 !important; border-radius: 0 !important; border: 0 !important; margin: 0 !important; }
     .kara-full > .aspect-video { aspect-ratio: auto; height: 100%; }
+    .set-label { font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #9ca3af; margin-bottom: 4px; }
+    .set-input { background: #030712; border: 1px solid #374151; border-radius: .5rem; padding: .6rem .6rem; color: #e5e7eb; font-size: 13px; }
+    .set-seg { display: flex; gap: 4px; }
+    .set-seg button { flex: 1 1 auto; padding: .55rem .6rem; border-radius: .5rem; background: #111827; border: 1px solid #374151; color: #d1d5db; font-weight: 600; white-space: nowrap; }
+    .set-seg button.set-on { background: rgba(217,70,239,.22); border-color: rgba(232,121,249,.7); color: #fae8ff; }
     .kara-full .lyr-ov { display: none; }
     #karaStage .kara-cur { font-size: clamp(26px, 5.2vw, 76px); font-weight: 900; line-height: 1.15; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 4px rgba(0,0,0,.9)); }
     #karaStage .kara-side { font-size: clamp(16px, 2.6vw, 38px); font-weight: 700; color: rgba(255,255,255,.6); text-shadow: 0 2px 4px #000; }
@@ -193,7 +198,7 @@
             DJZ <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-pink-400">STUDIO ULTIMATE</span>
             <span class="ml-2 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 align-middle">FASE 4</span>
           </h1>
-          <p class="text-[11px] text-gray-400 hidden sm:block">YouTube en los decks • Auto-DJ • 18 FX • BPM & Loops • MIDI • Preescucha • Cloud • Live</p>
+          <p class="text-[11px] text-gray-400 hidden sm:block">YouTube en los decks • Set automático • Auto-DJ • 18 FX • BPM & Loops • MIDI • Preescucha • Cloud • Live</p>
         </div>
       </div>
 
@@ -211,6 +216,10 @@
         <button id="autoDjBtn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-xs font-semibold text-gray-200 transition cursor-pointer" title="Auto-DJ: mezcla automática de la cola">
           <span id="autoDjDot" class="w-2 h-2 rounded-full bg-gray-500"></span>
           <span>Auto-DJ</span>
+        </button>
+
+        <button id="setBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-violet-600/40 to-fuchsia-600/40 hover:from-violet-600/60 hover:to-fuchsia-600/60 border border-fuchsia-400/50 text-xs font-bold text-fuchsia-100 transition cursor-pointer" title="Set automático: DJZ elige las canciones y las mezcla">
+          🪄 <span>Set auto</span>
         </button>
 
         <button id="audioRouteBtn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-400/40 text-xs font-semibold text-cyan-200 transition cursor-pointer" title="Ruteo de Audio y Preescucha">
@@ -723,6 +732,7 @@
             + Archivos <input id="libAddFiles" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac" multiple class="hidden" />
           </label>
           <button id="libAddFolder" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-xs font-semibold text-cyan-200" title="Conectar una carpeta de música (se recuerda)">📁 Carpeta</button>
+          <button id="libSetBtn" class="px-2.5 py-1.5 rounded-lg bg-fuchsia-500/15 hover:bg-fuchsia-500/25 border border-fuchsia-400/40 text-xs font-semibold text-fuchsia-200" title="DJZ arma un set con tu música y lo mezcla">🪄 Armar set</button>
           <button id="libQueueAll" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs font-semibold text-emerald-200" title="Añadir toda la lista a la cola del Auto-DJ">+ Todo a cola</button>
         </div>
         <div class="flex items-center justify-between px-3 py-1 text-[10px] text-gray-500 border-b border-gray-800/60">
@@ -1217,6 +1227,90 @@ wss.on('connection', (ws) => {
   </div>
 
   <!-- Toast -->
+  <!-- ==================== FASE 4.3: SET AUTOMÁTICO ==================== -->
+  <div id="setModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-3">
+    <div class="w-full sm:max-w-2xl max-h-[94vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl panel-card border border-fuchsia-400/40 shadow-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold text-fuchsia-200">🪄 Set automático</h2>
+          <p class="text-[11px] text-gray-400">Dile qué quieres y DJZ elige las canciones, las ordena por energía y las mezcla solo.</p>
+        </div>
+        <button id="closeSet" class="w-9 h-9 shrink-0 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-lg" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div id="setForm" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div class="sm:col-span-2">
+          <div class="set-label">Música de</div>
+          <div class="set-seg" data-name="source">
+            <button data-v="auto" class="set-on">Automático</button><button data-v="files">Mis archivos</button><button data-v="yt">YouTube</button>
+          </div>
+        </div>
+        <label class="flex flex-col gap-1">
+          <span class="set-label">Género</span>
+          <select id="setGenre" class="set-input"></select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="set-label">Duración</span>
+          <select id="setMinutes" class="set-input">
+            <option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60" selected>1 hora</option><option value="90">1 hora y media</option><option value="120">2 horas</option>
+          </select>
+        </label>
+        <div class="sm:col-span-2">
+          <div class="set-label">Ambiente</div>
+          <div class="set-seg flex-wrap" data-name="mood">
+            <button data-v="" class="set-on">Sin preferencia</button><button data-v="chill">😌 Tranquilo</button><button data-v="romantico">❤️ Romántico</button><button data-v="fiesta">🎉 Fiesta</button><button data-v="max">🔥 A tope</button>
+          </div>
+        </div>
+        <label class="flex flex-col gap-1">
+          <span class="set-label">Forma del set</span>
+          <select id="setShape" class="set-input">
+            <option value="sube" selected>Empieza suave y termina arriba</option>
+            <option value="ola">Sube y baja (olas)</option>
+            <option value="arriba">Siempre arriba</option>
+            <option value="parejo">Parejo, sin sobresaltos</option>
+            <option value="baja">Cierre: de arriba a suave</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="set-label">Transición</span>
+          <select id="setMixSec" class="set-input">
+            <option value="6">Rápida (6 s)</option><option value="10" selected>Normal (10 s)</option><option value="16">Larga (16 s)</option><option value="24">Muy larga (24 s)</option>
+          </select>
+        </label>
+        <div class="sm:col-span-2 flex flex-col gap-1">
+          <span class="set-label">Empezar con esta canción (opcional)</span>
+          <div class="flex gap-2">
+            <input id="setStart" type="search" autocomplete="off" class="set-input flex-1 min-w-0" placeholder="Ej.: Marc Anthony - Vivir mi vida" />
+            <button id="setUseLive" class="shrink-0 px-3 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-semibold" title="Usar la canción que suena ahora">♫ La que suena</button>
+          </div>
+        </div>
+        <label class="sm:col-span-2 flex items-center gap-2 text-gray-300">
+          <input id="setNoRepeat" type="checkbox" checked class="w-4 h-4 accent-fuchsia-500" /> No repetir artistas
+        </label>
+      </div>
+
+      <button id="setBuild" class="w-full py-3 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:from-violet-400 hover:to-fuchsia-400 text-white font-extrabold text-sm shadow-lg">🪄 Armar set</button>
+
+      <div id="setStatus" class="hidden text-xs text-fuchsia-200 text-center"></div>
+
+      <div id="setResult" class="hidden flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span id="setSummary" class="text-xs font-bold text-gray-200"></span>
+          <span class="text-[10px] text-gray-500">barras = energía de cada canción</span>
+        </div>
+        <div id="setChart" class="flex items-end gap-[2px] h-14 px-1 rounded-lg bg-gray-950 border border-gray-800"></div>
+        <ol id="setList" class="flex flex-col gap-1 max-h-64 overflow-y-auto"></ol>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button id="setPlay" class="py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-extrabold text-sm">▶ Mezclar ya</button>
+          <button id="setAgain" class="py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-bold text-xs">🔀 Otra opción</button>
+          <button id="setQueueOnly" class="py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 font-bold text-xs">Solo ponerlo en la cola</button>
+        </div>
+      </div>
+
+      <p id="setNote" class="text-[10px] text-gray-500 leading-snug"></p>
+    </div>
+  </div>
+
   <!-- ==================== FASE 4.2: LETRA KARAOKE ==================== -->
   <div id="lyrModal" class="hidden fixed inset-0 z-[85] bg-black/80 backdrop-blur-sm flex items-center justify-center p-3">
     <div class="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl panel-card border border-yellow-400/40 shadow-2xl p-4 flex flex-col gap-3">
@@ -1847,6 +1941,52 @@ wss.on('connection', (ws) => {
       return bestBpm;
     }
 
+    // Envolvente de ataques (10 ms) de un tramo: sirve para la energía y la fase de los beats
+    function onsetEnvelope(data, sr, from, to) {
+      const hop = Math.floor(sr * 0.01), env = [];
+      let prev = 0;
+      for (let i = Math.max(0, from); i + hop <= Math.min(data.length, to); i += hop) {
+        let sum = 0;
+        for (let j = 0; j < hop; j += 2) sum += Math.abs(data[i + j]);
+        const v = sum / (hop / 2);
+        env.push(Math.max(0, v - prev)); prev = v;
+      }
+      return env;
+    }
+    // Afina el BPM (±3, pasos de 0,05) y halla el primer beat con un peine sobre los primeros 60 s
+    function refineBeat(buf, bpm) {
+      if (!bpm) return { bpm: 0, beat0: 0 };
+      const env = onsetEnvelope(buf.getChannelData(0), buf.sampleRate, 0, buf.sampleRate * 60);
+      const sm = env.map((v, i) => v + 0.5 * ((env[i - 1] || 0) + (env[i + 1] || 0)));
+      let best = { score: -1, bpm, beat0: 0 };
+      for (let b = bpm - 3; b <= bpm + 3.001; b += 0.05) {
+        const P = 6000 / b;
+        for (let ph = 0; ph < P; ph++) {
+          let sum = 0, n = 0;
+          for (let k = ph; k < sm.length; k += P) { sum += sm[Math.round(k)] || 0; n++; }
+          const score = sum / Math.max(1, n);
+          if (score > best.score) best = { score, bpm: Math.round(b * 100) / 100, beat0: ph * 0.01 };
+        }
+      }
+      return { bpm: best.bpm, beat0: best.beat0 };
+    }
+    // Energía aproximada 0..1: BPM + densidad de golpes + volumen del tramo central
+    function trackEnergy(buf, bpm) {
+      const data = buf.getChannelData(0), sr = buf.sampleRate;
+      const mid = data.length / 2, half = Math.min(data.length / 2, sr * 30);
+      let sq = 0, n = 0;
+      for (let i = Math.floor(mid - half); i < mid + half; i += 8) { sq += data[i] * data[i]; n++; }
+      const rmsDb = 10 * Math.log10((sq / Math.max(1, n)) + 1e-9);
+      const env = onsetEnvelope(data, sr, mid - half, mid + half);
+      const mean = env.reduce((a, b) => a + b, 0) / Math.max(1, env.length);
+      const sd = Math.sqrt(env.reduce((a, b) => a + (b - mean) * (b - mean), 0) / Math.max(1, env.length));
+      let hits = 0, last = -99;
+      for (let i = 1; i < env.length - 1; i++) if (env[i] > mean + sd && env[i] >= env[i - 1] && env[i] >= env[i + 1] && i - last > 8) { hits++; last = i; }
+      const rate = hits / Math.max(1, env.length * 0.01);
+      const c = v => Math.max(0, Math.min(1, v));
+      return +(0.4 * c((bpm - 80) / 70) + 0.35 * c(rate / 6) + 0.25 * c((rmsDb + 30) / 22)).toFixed(3);
+    }
+
     async function loadTrack(id, file) {
       if (!file) return;
       ensureAudio();
@@ -1876,13 +2016,15 @@ wss.on('connection', (ws) => {
         const arrBuf = await file.arrayBuffer();
         const decoded = await audioCtx.decodeAudioData(arrBuf);
         drawWaveform(id, decoded);
-        const bpm = detectBPM(decoded);
+        const fine = refineBeat(decoded, detectBPM(decoded));
+        const bpm = fine.bpm;
         d.bpm = bpm;
-        libNoteBpm(file, bpm);
+        d.beat0 = fine.beat0;
+        libNoteBpm(file, bpm, { beat0: d.beat0, energy: trackEnergy(decoded, bpm) });
         document.getElementById(`bpm${id}`).textContent = bpm.toFixed(1);
       } catch (err) {
         drawFallbackWaveform(id);
-        d.bpm = 120;
+        d.bpm = 120; d.beat0 = 0;
         document.getElementById(`bpm${id}`).textContent = '120.0';
       }
     }
@@ -3515,15 +3657,35 @@ wss.on('connection', (ws) => {
       const to = from === 'A' ? 'B' : 'A';
       const it = nextPlayable(); if (!it) return;
       autoDj.mixing = true; autoDj.to = to;
-      const ok = await loadQueued(to, it, { autoplay: true });
-      if (!ok) { autoDj.mixing = false; return; }
-      // Igualar tempo si ambos tienen BPM
       const d = decks[to], o = decks[from];
+      // Archivos locales: se carga en pausa para cuadrar tempo y beats antes de que suene
+      const local = !!it.localKey;
+      const ok = await loadQueued(to, it, { autoplay: !local });
+      if (!ok) { autoDj.mixing = false; return; }
+      let synced = false;
       if (d.bpm && o.bpm) {
-        const r = Math.max(0.84, Math.min(1.16, (o.bpm * o.m.playbackRate) / d.bpm));
-        d.m.playbackRate = r; document.getElementById(`pitch${to}`).value = r;
+        // Igualar tempo (acepta doble/mitad de tempo) dentro de ±16 %
+        const target = o.bpm * o.m.playbackRate;
+        let r = [target / d.bpm, target * 2 / d.bpm, target / 2 / d.bpm].sort((a, b) => Math.abs(1 - a) - Math.abs(1 - b))[0];
+        if (Math.abs(1 - r) <= 0.16) {
+          d.m.playbackRate = r; document.getElementById(`pitch${to}`).value = r;
+          document.getElementById(`pitchBadge${to}`).textContent = `${r.toFixed(2)}x`;
+          synced = true;
+        }
       }
-      const secs = parseFloat(document.getElementById('autoMixSec').value) || 10;
+      if (local) {
+        if (synced && o.mode === 'local' && !o.m.paused) {
+          // Cuadrar beats: el deck que entra arranca en la misma fase del beat que el que suena
+          const po = 60 / o.bpm, pd = 60 / d.bpm;
+          const q = Math.pow(2, Math.round(Math.log2((d.bpm * d.m.playbackRate) / (o.bpm * o.m.playbackRate)))); // 1, 2 o 1/2
+          const phase = ((((o.audio.currentTime - (o.beat0 || 0)) / po) % 1) + 1) % 1;
+          d.audio.currentTime = (d.beat0 || 0) + ((phase * q) % 1) * pd;
+        }
+        d.audio.play().catch(() => {}); setPlayUI(to, true);
+      }
+      let secs = parseFloat(document.getElementById('autoMixSec').value) || 10;
+      // Con tempo igualado, la transición dura compases completos (4 beats)
+      if (synced) { const bar = 240 / (o.bpm * o.m.playbackRate); secs = Math.max(bar, Math.round(secs / bar) * bar); }
       const startX = parseFloat(document.getElementById('crossfader').value);
       const endX = to === 'A' ? 0 : 1;
       const t0 = performance.now();
@@ -3613,7 +3775,7 @@ wss.on('connection', (ws) => {
         if (lib.fileMap[key]) return;
         const sp = splitArtist(f.name);
         const cached = lib.meta[key] || {};
-        const t = { key, src: 'local', file: f, artist: sp.artist, title: sp.title, dur: cached.dur || 0, bpm: cached.bpm || 0 };
+        const t = { key, src: 'local', file: f, artist: sp.artist, title: sp.title, dur: cached.dur || 0, bpm: cached.bpm || 0, energy: cached.energy, beat0: cached.beat0 };
         lib.files.push(t); lib.fileMap[key] = t; added++;
       });
       if (added) { probeDurations(); showToast(`${added} pista(s) añadidas a Mis archivos`); }
@@ -3644,15 +3806,15 @@ wss.on('connection', (ws) => {
     }
     function saveMeta(t) {
       if (t.src !== 'local') return;
-      lib.meta[t.key] = { dur: t.dur || 0, bpm: t.bpm || 0 };
+      lib.meta[t.key] = { dur: t.dur || 0, bpm: t.bpm || 0, energy: t.energy, beat0: t.beat0 };
       const keys = Object.keys(lib.meta);
       if (keys.length > 3000) delete lib.meta[keys[0]];
       LS.set('djz_lib_meta', lib.meta);
     }
     // Lo llama loadTrack cuando termina de detectar el BPM
-    function libNoteBpm(file, bpm) {
+    function libNoteBpm(file, bpm, extra) {
       const t = lib.fileMap['local:' + fileKey(file)];
-      if (t) { t.bpm = bpm; saveMeta(t); if (lib.source === 'files' || lib.source === 'favs') renderLib(); }
+      if (t) { t.bpm = bpm; Object.assign(t, extra || {}); saveMeta(t); if (lib.source === 'files' || lib.source === 'favs') renderLib(); }
     }
 
     // Carpeta de música: se recuerda entre sesiones (Chrome/Edge) con File System Access + IndexedDB
@@ -3989,6 +4151,272 @@ wss.on('connection', (ws) => {
       else if (k === 'a') document.getElementById('cueA').click();
       else if (k === 's') document.getElementById('cueB').click();
       else if (k >= '1' && k <= '8') triggerPad(parseInt(k) - 1);
+    });
+
+    // =========================================================================
+    // FASE 4.3: SET AUTOMÁTICO (elige canciones, las ordena por energía y las mezcla)
+    // =========================================================================
+    const setState = { source: 'auto', mood: '', pool: null, poolKey: '', startKey: '', result: [], busy: false, cancel: false };
+    const MOODS = {
+      '': { lo: 0, hi: 1, kw: '' },
+      chill: { lo: 0, hi: 0.55, kw: 'chill relajante' },
+      romantico: { lo: 0.05, hi: 0.6, kw: 'romántica' },
+      fiesta: { lo: 0.4, hi: 1, kw: 'fiesta bailable' },
+      max: { lo: 0.6, hi: 1, kw: 'remix club' }
+    };
+    const GENRE_ENERGY = {
+      'Afro House': .6, 'Amapiano': .5, 'Bachata': .3, 'Bass House': .8, 'Brazilian Funk': .8, 'Cumbia': .5, 'Deep House': .45,
+      'Dembow': .85, 'Drum & Bass': .9, 'Dubstep': .85, 'EDM': .85, 'Electro House': .8, 'Guaracha': .9, 'Hip Hop': .5, 'House': .65,
+      'Latin House': .7, 'Melodic Techno': .65, 'Merengue': .7, 'Pop': .5, 'R&B': .3, 'Reggaetón': .65, 'Salsa': .55, 'Tech House': .75,
+      'Techno': .85, 'Trance': .8, 'Trap': .55
+    };
+    const SHAPES = {
+      sube: x => 0.1 + 0.9 * Math.min(1, x / 0.85),
+      ola: x => 0.5 - 0.4 * Math.cos(2 * Math.PI * 1.5 * x),
+      arriba: x => 0.75 + 0.2 * x,
+      parejo: () => 0.5,
+      baja: x => 0.95 - 0.85 * x
+    };
+    const plain = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const clamp01 = v => Math.max(0, Math.min(1, v));
+    // Artista "limpio" para no repetir: sin VEVO/Topic/feat.
+    const artistId = a => plain(a).replace(/vevo|\s-\stopic|oficial|official/g, '').split(/\s+(?:ft\.?|feat\.?|x|&|y|con)\s+|,/)[0].trim();
+    // Título "limpio" para detectar la misma canción subida dos veces
+    const songId = t => plain(t).replace(/\(.*?\)|\[.*?\]|official|oficial|video|audio|lyrics?|letra|hd|4k|remaster(ed)?/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    const LONG_RE = /(^|[^a-z])(mix|megamix|mixtape|enganchados?|full album|album completo|playlist|compilaci[oó]n|recopilaci[oó]n|1 hora|1 hour|karaoke|tutorial|reacci[oó]n|reaction)([^a-z]|$)/i;
+
+    document.getElementById('setGenre').innerHTML = '<option value="">Cualquiera</option>' + GENRES.map(g => `<option>${esc(g)}</option>`).join('');
+    const setEl = id => document.getElementById(id);
+
+    function setStatus(msg, html) {
+      const el = setEl('setStatus');
+      el.classList.toggle('hidden', !msg);
+      if (html) el.innerHTML = msg; else el.textContent = msg || '';
+    }
+    function updateSetNote() {
+      setEl('setNote').textContent = 'Con tus archivos, DJZ escucha cada canción, detecta BPM y energía, iguala el tempo y cuadra los beats al mezclar. '
+        + 'Con YouTube la energía se estima por el título y el género, y la mezcla es solo de volumen porque YouTube no deja analizar su audio.';
+    }
+    function openSet() {
+      setEl('setModal').classList.remove('hidden');
+      setEl('setMixSec').value = setEl('autoMixSec').value;
+      updateSetNote();
+    }
+    function closeSet() { setEl('setModal').classList.add('hidden'); setState.cancel = true; }
+    setEl('setBtn').addEventListener('click', openSet);
+    setEl('libSetBtn').addEventListener('click', openSet);
+    setEl('closeSet').addEventListener('click', closeSet);
+    setEl('setModal').addEventListener('mousedown', e => { if (e.target === setEl('setModal')) closeSet(); });
+    document.querySelectorAll('#setForm .set-seg').forEach(seg => seg.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      seg.querySelectorAll('button').forEach(x => x.classList.toggle('set-on', x === b));
+      setState[seg.dataset.name] = b.dataset.v;
+    }));
+    setEl('setUseLive').addEventListener('click', () => {
+      const id = liveDeck() || (decks.A.m.src ? 'A' : decks.B.m.src ? 'B' : null);
+      if (!id) { showToast('Ahora no suena ninguna canción'); return; }
+      setEl('setStart').value = setEl(`title${id}`).textContent.trim();
+    });
+
+    // ------------------ Candidatas: archivos locales ------------------
+    async function localPool(genre, startText) {
+      let arr = lib.files.filter(t => !t.missing);
+      let note = '';
+      if (genre) {
+        const g = plain(genre);
+        const m = arr.filter(t => plain(`${t.artist} ${t.title} ${t.file.webkitRelativePath || ''}`).includes(g));
+        if (m.length >= 5) arr = m; else note = `Tus archivos no indican el género "${genre}" en el nombre: usé todas tus canciones. `;
+      }
+      const todo = arr.filter(t => t.energy == null && t.file.size < 80e6).slice(0, 80);
+      if (todo.length) {
+        ensureAudio();
+        for (let i = 0; i < todo.length; i++) {
+          if (setState.cancel) break;
+          const t = todo[i];
+          setStatus(`🎧 Escuchando tus canciones para medir BPM y energía… ${i + 1} de ${todo.length}`);
+          try {
+            let buf = await audioCtx.decodeAudioData(await t.file.arrayBuffer());
+            const fine = refineBeat(buf, detectBPM(buf));
+            t.bpm = fine.bpm; t.beat0 = fine.beat0;
+            t.energy = trackEnergy(buf, t.bpm);
+            if (!t.dur) t.dur = buf.duration;
+            buf = null;
+            saveMeta(t);
+          } catch (e) { t.energy = -1; }
+        }
+      }
+      let startKey = '';
+      if (startText) {
+        const words = plain(startText).split(/[^a-z0-9]+/).filter(w => w.length > 1);
+        const hit = arr.find(t => { const h = plain(`${t.artist} ${t.title}`); return words.every(w => h.includes(w)); })
+          || arr.find(t => { const h = plain(`${t.artist} ${t.title}`); return words.filter(w => h.includes(w)).length >= Math.ceil(words.length * 0.6); });
+        if (hit) startKey = hit.key; else note += 'No encontré la canción de inicio en tus archivos: empecé con la que mejor encaja. ';
+      }
+      const pool = arr.map(t => ({ t, kind: 'local', raw: t.energy >= 0 ? t.energy : (t.bpm ? clamp01((t.bpm - 80) / 70) : 0.5), bpm: t.bpm || 0,
+        artist: artistId(t.artist), dur: t.dur || 210, title: t.title, by: t.artist }));
+      return { pool, startKey, note };
+    }
+
+    // ------------------ Candidatas: YouTube ------------------
+    function ytRawEnergy(t, genre) {
+      const title = plain(t.fullTitle || t.title);
+      let g = genre;
+      if (!g) g = GENRES.find(x => title.includes(plain(x)));
+      let e = GENRE_ENERGY[g] != null ? GENRE_ENERGY[g] : 0.55;
+      if (/remix|club|extended|bootleg|edit\b|perreo|rkt|turreo|dembow|guaracha|tribal|fiesta|party|live|en vivo|mashup/.test(title)) e += 0.15;
+      if (/acustic|acoustic|unplugged|lento|slow|balada|romantic|piano|chill|lofi|lo-fi|sad|triste|relax|cover/.test(title)) e -= 0.2;
+      if (t.bpm) e = 0.5 * e + 0.5 * clamp01((t.bpm - 80) / 70);
+      let h = 0; for (const c of t.videoId) h = (h * 31 + c.charCodeAt(0)) % 997;
+      return e + (h / 997) * 0.12 - 0.06;
+    }
+    async function ytPool(genre, mood, startText) {
+      const kw = MOODS[mood].kw;
+      const qs = [];
+      if (startText) {
+        qs.push(startText);
+        const a = splitArtist(startText).artist;
+        qs.push(`${a || startText} ${genre || ''} ${kw}`.replace(/\s+/g, ' ').trim());
+      }
+      if (genre) qs.push(`${genre} ${kw}`.trim(), `${genre} éxitos`);
+      else if (!startText) qs.push(`${kw || 'música'} éxitos`, `canciones ${kw || 'bailables'}`);
+      const seen = new Set(), items = [];
+      let startVid = '';
+      for (const q of [...new Set(qs)].slice(0, 3)) {
+        setStatus(`🔎 Buscando en YouTube: “${q}”…`);
+        const data = await ytApi('search', { part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', videoCategoryId: '10', maxResults: '50', q });
+        const got = (data.items || []).map(it => snippetToItem(it.id.videoId, it.snippet)).filter(it => !LONG_RE.test(it.title));
+        if (q === startText && got[0]) startVid = got[0].videoId;
+        got.forEach(it => { if (!seen.has(it.videoId)) { seen.add(it.videoId); items.push(it); } });
+      }
+      let withDur = [];
+      for (let i = 0; i < items.length; i += 50) withDur = withDur.concat(await withDurations(items.slice(i, i + 50)));
+      const songs = new Set();
+      const tracks = withDur.filter(it => !ytBlocked.includes(it.videoId)).map(ytToTrack)
+        .filter(t => !t.dur || (t.dur >= 100 && t.dur <= 480) || t.videoId === startVid)
+        .filter(t => { const k = songId(t.title); if (songs.has(k)) return false; songs.add(k); return true; });
+      const pool = tracks.map(t => ({ t, kind: 'yt', raw: ytRawEnergy(t, genre), bpm: t.bpm || 0, artist: artistId(t.artist || t.channel), dur: t.dur || 210, title: t.title, by: t.artist || t.channel }));
+      return { pool, startKey: startVid ? 'yt:' + startVid : '', note: '' };
+    }
+
+    // Energía relativa dentro de las candidatas (0 = la más suave, 1 = la más fuerte)
+    function rankEnergy(pool) {
+      const sorted = [...pool].sort((a, b) => a.raw - b.raw);
+      sorted.forEach((p, i) => { p.energy = sorted.length > 1 ? i / (sorted.length - 1) : 0.5; });
+      return pool;
+    }
+
+    // ------------------ Orden del set ------------------
+    function orderSet(pool, o) {
+      const total = o.minutes * 60, band = MOODS[o.mood], shape = SHAPES[o.shape] || SHAPES.sube;
+      const avail = [...pool], out = [], usedArtists = new Set();
+      let used = 0;
+      const take = p => { avail.splice(avail.indexOf(p), 1); out.push(p); if (p.artist) usedArtists.add(p.artist); used += Math.max(60, p.dur - o.mixSec); };
+      const first = o.startKey && avail.find(p => p.t.key === o.startKey);
+      if (first) take(first);
+      while (used < total && avail.length) {
+        const target = band.lo + (band.hi - band.lo) * shape(Math.min(1, used / total));
+        const prev = out[out.length - 1], recent = out.slice(-3).map(p => p.artist);
+        let best = null, bestCost = Infinity;
+        for (const p of avail) {
+          let c = Math.abs(p.energy - target) * 2;
+          if (prev && prev.bpm && p.bpm) {
+            const r = Math.min(...[p.bpm, p.bpm * 2, p.bpm / 2].map(b => Math.abs(1 - b / prev.bpm)));
+            c += (r > 0.16 ? 1 : r * 3) * (p.kind === 'local' && prev.kind === 'local' ? 1 : 0.4);
+          }
+          if (p.artist) { if (recent.includes(p.artist)) c += 2; else if (o.noRepeat && usedArtists.has(p.artist)) c += 1.5; }
+          c += Math.random() * (o.jitter || 0.25);
+          if (c < bestCost) { bestCost = c; best = p; }
+        }
+        take(best);
+      }
+      return out;
+    }
+
+    // ------------------ Armar ------------------
+    async function buildSet(reuse) {
+      if (setState.busy) return;
+      const genre = setEl('setGenre').value, mood = setState.mood, start = setEl('setStart').value.trim();
+      const localCount = lib.files.filter(t => !t.missing).length;
+      let src = setState.source;
+      if (src === 'auto') src = localCount >= 6 ? 'files' : (ytKey ? 'yt' : (localCount ? 'files' : 'yt'));
+      if (src === 'files' && !localCount) {
+        setStatus('Primero añade tus canciones con “+ Archivos” o “📁 Carpeta” en la biblioteca, o elige YouTube.');
+        return;
+      }
+      if (src === 'yt' && !ytKey) {
+        setStatus('Para armar sets con YouTube necesitas tu clave gratuita de YouTube. <button id="setKeyBtn" class="underline font-bold text-red-300">Poner mi clave</button>', true);
+        setEl('setKeyBtn').addEventListener('click', () => { closeSet(); openYtModal(null); });
+        return;
+      }
+      const key = JSON.stringify([src, genre, mood, start]);
+      setState.busy = true; setState.cancel = false;
+      setEl('setBuild').disabled = true; setEl('setBuild').classList.add('opacity-60');
+      try {
+        if (!reuse || setState.poolKey !== key || !setState.pool) {
+          const r = src === 'files' ? await localPool(genre, start) : await ytPool(genre, mood, start);
+          if (setState.cancel) return;
+          setState.pool = rankEnergy(r.pool); setState.poolKey = key; setState.startKey = r.startKey; setState.note = r.note;
+        }
+        if (setState.pool.length < 2) { setStatus('No encontré suficientes canciones con esas opciones. Prueba otro género o ambiente.'); setEl('setResult').classList.add('hidden'); return; }
+        setState.result = orderSet(setState.pool, { minutes: +setEl('setMinutes').value, mood, shape: setEl('setShape').value,
+          mixSec: +setEl('setMixSec').value, noRepeat: setEl('setNoRepeat').checked, startKey: setState.startKey, jitter: reuse ? 0.7 : 0.25 });
+        setStatus(setState.note || '');
+        renderSet();
+        setEl('setSummary').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (e) {
+        setStatus(`No se pudo armar el set: ${esc(e.message)}. Si es YouTube, revisa la clave o la cuota diaria.`, true);
+      } finally {
+        setState.busy = false;
+        setEl('setBuild').disabled = false; setEl('setBuild').classList.remove('opacity-60');
+      }
+    }
+
+    function renderSet() {
+      const r = setState.result, mixSec = +setEl('setMixSec').value;
+      const secs = r.reduce((a, p) => a + p.dur, 0) - Math.max(0, r.length - 1) * mixSec;
+      const bpms = r.map(p => p.bpm).filter(Boolean);
+      const lacks = setState.pool.length <= r.length && secs < +setEl('setMinutes').value * 60 * 0.9;
+      setEl('setSummary').textContent = `${r.length} canciones · ${Math.round(secs / 60)} min${bpms.length ? ` · ${Math.round(Math.min(...bpms))}–${Math.round(Math.max(...bpms))} BPM` : ''}${lacks ? ' · no alcanzó para todo el tiempo' : ''}`;
+      setEl('setChart').innerHTML = r.map(p => `<div class="flex-1 rounded-t" style="height:${Math.round(12 + p.energy * 88)}%;background:hsl(${Math.round(190 + p.energy * 130)},85%,60%)"></div>`).join('');
+      setEl('setList').innerHTML = r.map((p, i) => `
+        <li class="flex items-center gap-2 p-1.5 rounded-lg bg-gray-950 border border-gray-800 text-xs">
+          <span class="w-5 text-right text-gray-500 font-mono-tech">${i + 1}</span>
+          <span class="w-1.5 self-stretch rounded" style="background:hsl(${Math.round(190 + p.energy * 130)},85%,60%)" title="Energía ${Math.round(p.energy * 100)}%"></span>
+          <div class="min-w-0 flex-1">
+            <div class="truncate font-semibold text-gray-100">${p.kind === 'yt' ? '<span class="text-red-500 text-[9px] mr-1">▶</span>' : '<span class="text-cyan-400 text-[9px] mr-1">♫</span>'}${esc(p.title)}</div>
+            <div class="truncate text-[10px] text-gray-400">${esc(p.by || '')}${p.bpm ? ` · ${Math.round(p.bpm)} BPM` : ''}${p.dur ? ` · ${fmtDur(p.dur)}` : ''}</div>
+          </div>
+          <button class="set-x w-8 h-8 shrink-0 rounded-lg text-gray-500 hover:text-rose-400 hover:bg-gray-800" data-i="${i}" title="Quitar del set">✕</button>
+        </li>`).join('');
+      setEl('setResult').classList.remove('hidden');
+    }
+    setEl('setList').addEventListener('click', e => {
+      const b = e.target.closest('.set-x'); if (!b) return;
+      setState.result.splice(+b.dataset.i, 1); renderSet();
+    });
+    setEl('setBuild').addEventListener('click', () => buildSet(false));
+    setEl('setAgain').addEventListener('click', () => buildSet(true));
+
+    function setToQueue() {
+      ytQueue = setState.result.map(p => p.kind === 'local'
+        ? { localKey: p.t.key, title: p.t.artist ? `${p.t.artist} - ${p.t.title}` : p.t.title, channel: 'Archivo local', dur: fmtDur(p.t.dur) }
+        : trackToYtItem(p.t));
+      LS.set('djz_yt_queue', ytQueue); renderQueue();
+      setEl('autoMixSec').value = setEl('setMixSec').value;
+    }
+    setEl('setQueueOnly').addEventListener('click', () => {
+      if (!setState.result.length) return;
+      setToQueue(); closeSet(); setSource('queue');
+      showToast(`Set en la cola: ${setState.result.length} canciones. Pulsa Auto-DJ cuando quieras empezar.`);
+    });
+    setEl('setPlay').addEventListener('click', async () => {
+      if (!setState.result.length) return;
+      setToQueue(); closeSet();
+      autoDj.on = true; setAutoDjUI();
+      const live = liveDeck();
+      showToast(`Set automático: ${setState.result.length} canciones, mezclando solo`);
+      if (live) { if (!autoDj.mixing) autoDjMix(live); }
+      else { const it = nextPlayable(); if (it) { setCrossfader(0); await loadQueued('A', it, { autoplay: true }); } }
     });
 
     // =========================================================================
